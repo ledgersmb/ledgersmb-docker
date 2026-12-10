@@ -78,17 +78,39 @@ if [[ ! -f ./local/conf/ledgersmb.yaml ]]; then
      tls_mode=none
   fi
   cat <<EOF >./local/conf/ledgersmb.yaml
-paths:
-  \$class: Beam::Wire
-  config:
-    UI: ./UI/
-    UI_cache: lsmb_templates/
+cookie:
+  name: LedgerSMB
+
+default_locale:
+  \$class: LedgerSMB::LanguageResolver
+  directory:
+    \$ref: paths/locale
 
 db:
   \$class: LedgerSMB::Database::Factory
   connect_data:
     host: ${POSTGRES_HOST:-postgres}
     port: ${POSTGRES_PORT:-5432}
+    sslmode: ${POSTGRES_SSLMODE:-prefer}
+  data_dir:
+    \$ref: paths/sql_data
+  source_dir:
+    \$ref: paths/sql
+
+environment_variables:
+  \$class: LedgerSMB::EnvVarSetter
+  lifecycle: eager
+  method: set
+  args:
+    PATH: /bin:/usr/bin:/usr/local/bin:/usr/local/pgsql/bin
+
+extra_middleware: []
+
+logging:
+  level: ${LSMB_LOG_LEVEL:-info}
+
+login_settings:
+  default_db: ${LSMB_DEFAULT_DB:-ledgersmb}
 
 mail:
   transport:
@@ -96,9 +118,90 @@ mail:
     ssl: $tls_mode
 
 miscellaneous:
-  \$class: Beam::Wire
-  config:
-    proxy_ip: ${PROXY_IP:-172.17.0.1/12}
+  backup_email_from: ${LSMB_BACKUP_EMAIL_FROM:-ledgersmb-backup@localhost}
+  max_upload_size: ${LSMB_MAX_UPLOAD_SIZE:-10485760}
+  proxy_ip: ${PROXY_IP:-172.17.0.1/12}
+
+output_formatter:
+  \$class: LedgerSMB::Template::Formatter
+  plugins:
+    # PDF output based on LaTeX input
+    - \$class: LedgerSMB::Template::Plugin::LaTeX
+      format: PDF
+    # PostScript output based on LaTeX input
+    - \$class: LedgerSMB::Template::Plugin::LaTeX
+      format: PS
+    # Excel (XLS) output
+    - \$class: LedgerSMB::Template::Plugin::XLSX
+      format: XLS
+    # Excel (XLSX) output
+    - \$class: LedgerSMB::Template::Plugin::XLSX
+      format: XLSX
+    # etc...
+    - \$class: LedgerSMB::Template::Plugin::ODS
+    - \$class: LedgerSMB::Template::Plugin::CSV
+      numberformat: "1000.00"
+    - \$class: LedgerSMB::Template::Plugin::CSV
+      format: "CSV/User number format"
+    - \$class: LedgerSMB::Template::Plugin::TXT
+    - \$class: LedgerSMB::Template::Plugin::HTML
+    # Custom external tool
+    - \$class: LedgerSMB::Template::Plugin::External
+      command: /bin/true %d %f %o
+      format: bin
+      formats:
+      - bin
+      - binx
+      input_extension: bin
+      mime_type: application/binary
+
+paths:
+  locale: ./locale/po/
+  sql: ./sql/
+  sql_data: ./locale/
+  templates: ./templates/
+  UI: ./UI/
+  UI_cache: lsmb_templates/
+  workflows:
+    - ./workflows
+    - ./custom_workflows
+
+reconciliation_importer:
+  \$class: LedgerSMB::Reconciliation::Parser
+  # Creates actual input parsers mapping to the standard internal representation
+  configurations:
+  - \$class: LedgerSMB::Reconciliation::Parser::OFX
+    name: OFX Bank statement
+  - \$class: LedgerSMB::Reconciliation::Parser::CAMT053
+    name: ISO 20022 - CAMT.053 (Customer statement)
+  - \$class: LedgerSMB::Reconciliation::Parser::CSV
+    name: PayPal (CSV / Column names)
+    first_row: headers
+    mapping:
+      source:
+        column: Transaction ID
+      amount:
+        column: Gross
+        format: 1'000.00
+      type:
+        column: Type
+      date:
+        column: Date
+        format: DD/MM/YYYY
+  - \$class: LedgerSMB::Reconciliation::Parser::CSV
+    name: PayPal (CSV / Column numbers -- no headings)
+    first_row: data
+    mapping:
+      source:
+        column: 13
+      amount:
+        column: 8
+        format: 1'000.00
+      type:
+        column: 5
+      date:
+        column: 1
+        format: DD/MM/YYYY
 
 ui:
   class: LedgerSMB::Template::UI
@@ -109,6 +212,15 @@ ui:
       \$ref: paths/UI_cache
     root:
       \$ref: paths/UI
+
+workflows:
+  class: LedgerSMB::Workflow::Factory
+  lifecycle: eager
+  method: load
+  args:
+    directories:
+      \$ref: paths/workflows
+    lifecycle: eager
 EOF
 
   if [[ -n "$LSMB_MAIL_SMTPHOST" ]]
