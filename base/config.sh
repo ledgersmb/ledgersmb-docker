@@ -156,13 +156,15 @@ output_formatter:
       mime_type: application/binary
 
 paths:
-  locale: ./locale/po/
-  sql: ./sql/
-  sql_data: ./locale/
-  templates: ./templates/
-  UI: ./UI/
-  UI_cache: lsmb_templates/
-  workflows:
+  \$class: Beam::Wire
+  config:
+    locale: ./locale/po/
+    sql: ./sql/
+    sql_data: ./locale/
+    templates: ./templates/
+    UI: ./UI/
+    UI_cache: lsmb_templates/
+    workflows:
     - ./workflows
     - ./custom_workflows
 
@@ -213,7 +215,7 @@ ui:
     \$ref: paths/UI
 
 workflows:
-  \$class: LedgerSMB::Workflow::Factory
+  \$class: LedgerSMB::Workflow::Loader
   \$lifecycle: eager
   \$method: load
   directories:
