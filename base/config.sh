@@ -204,23 +204,21 @@ reconciliation_importer:
         format: DD/MM/YYYY
 
 ui:
-  class: LedgerSMB::Template::UI
-  method: new_UI
-  lifecycle: eager
-  args:
-    cache:
-      \$ref: paths/UI_cache
-    root:
-      \$ref: paths/UI
+  \$class: LedgerSMB::Template::UI
+  \$method: new_UI
+  \$lifecycle: eager
+  cache:
+    \$ref: paths/UI_cache
+  root:
+    \$ref: paths/UI
 
 workflows:
-  class: LedgerSMB::Workflow::Factory
+  \$class: LedgerSMB::Workflow::Factory
+  \$lifecycle: eager
+  \$method: load
+  directories:
+    \$ref: paths/workflows
   lifecycle: eager
-  method: load
-  args:
-    directories:
-      \$ref: paths/workflows
-    lifecycle: eager
 EOF
 
   if [[ -n "$LSMB_MAIL_SMTPHOST" ]]
