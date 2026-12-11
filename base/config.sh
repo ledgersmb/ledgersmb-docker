@@ -107,7 +107,7 @@ environment_variables:
 extra_middleware: []
 
 logging:
-  level: ${LSMB_LOG_LEVEL:-info}
+  level: ${LSMB_LOG_LEVEL:-INFO}
 
 login_settings:
   default_db: ${LSMB_DEFAULT_DB:-ledgersmb}
